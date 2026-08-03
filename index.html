@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>缘来是你 - 智能相亲匹配平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+    body { font-family: 'Noto+Sans+SC', sans-serif; }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #fda4af; border-radius: 3px; }
+    .glass { background: rgba(255,255,255,0.85); backdrop-filter: blur(12px); }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-rose-50 via-pink-50 to-orange-50">
+  <div id="app">
+    <!-- 顶部导航 -->
+    <nav class="glass border-b border-rose-100 sticky top-0 z-50">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-10 h-10 bg-gradient-to-br from-rose-500 to-pink-600 rounded-xl flex items-center justify-center shadow-lg shadow-rose-200">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold bg-gradient-to-r from-rose-600 to-pink-600 bg-clip-text text-transparent">缘来是你</h1>
+            <p class="text-xs text-gray-400">智能相亲匹配平台</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="roleBadge" class="hidden px-3 py-1 rounded-full text-xs font-medium"></span>
+          <div id="navTabs" class="hidden flex gap-2">
+            <button onclick="switchTab('admin')" id="tab-admin" class="px-4 py-2 rounded-lg text-sm font-medium transition-all bg-rose-500 text-white shadow-md shadow-rose-200">管理员后台</button>
+            <button onclick="switchTab('browse')" id="tab-browse" class="px-4 py-2 rounded-lg text-sm font-medium transition-all text-gray-600 hover:bg-rose-50">资料浏览</button>
+            <button onclick="switchTab('match')" id="tab-match" class="px-4 py-2 rounded-lg text-sm font-medium transition-all text-gray-600 hover:bg-rose-50">智能匹配</button>
+          </div>
+          <button onclick="logout()" id="logoutBtn" class="hidden text-sm text-gray-400 hover:text-rose-500 transition-all">退出</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- 未授权页面（无 token 且未登录） -->
+    <div id="page-unauthorized" class="max-w-md mx-auto px-4 py-20 text-center">
+      <div class="bg-white rounded-2xl shadow-xl shadow-rose-100/50 border border-rose-100 p-8">
+        <div class="w-20 h-20 bg-rose-100 rounded-full flex items-center justify-center mx-auto mb-6">
+          <svg class="w-10 h-10 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        </div>
+        <h2 class="text-2xl font-bold text-gray-800 mb-2">访问受限</h2>
+        <p class="text-gray-500 mb-6">相亲资料属于隐私信息，请通过管理员分享的专属链接访问，或登录管理员账号。</p>
+        <button onclick="showAdminLogin()" class="w-full py-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white rounded-xl font-medium shadow-lg shadow-rose-200 hover:shadow-xl transition-all">
+          管理员登录
+        </button>
+      </div>
+    </div>
+
+    <!-- 管理员登录弹窗 -->
+    <div id="adminLoginModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center">
+      <div class="bg-white rounded-2xl p-8 max-w-sm w-full mx-4 shadow-2xl">
+        <div class="text-center mb-6">
+          <div class="w-14 h-14 bg-rose-100 rounded-full flex items-center justify-center mx-auto mb-3">
+            <svg class="w-7 h-7 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+          </div>
+          <h3 class="text-xl font-bold text-gray-800">管理员登录</h3>
+        </div>
+        <input type="password" id="adminPassword" placeholder="请输入管理员密码" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none mb-4 text-center">
+        <button onclick="adminLogin()" class="w-full py-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white rounded-xl font-medium shadow-lg shadow-rose-200 hover:shadow-xl transition-all">
+          登录
+        </button>
+        <button onclick="hideAdminLogin()" class="w-full py-2 mt-2 text-gray-400 text-sm hover:text-gray-600">取消</button>
+      </div>
+    </div>
+
+    <!-- 管理员后台 -->
+    <div id="page-admin" class="max-w-6xl mx-auto px-4 py-6 hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- 登记表单 -->
+        <div class="lg:col-span-1">
+          <div class="bg-white rounded-2xl shadow-lg shadow-rose-100/50 border border-rose-100 p-6">
+            <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
+              <span class="w-8 h-8 bg-rose-100 rounded-lg flex items-center justify-center text-rose-600 text-sm">📝</span>
+              登记相亲信息
+            </h2>
+            <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">姓名</label>
+                <input type="text" id="name" required class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all" placeholder="请输入姓名">
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-sm font-medium text-gray-600 mb-1">性别</label>
+                  <select id="gender" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all">
+                    <option value="男">男</option>
+                    <option value="女">女</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-gray-600 mb-1">年龄</label>
+                  <input type="number" id="age" min="18" max="80" required class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all" placeholder="年龄">
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">职业</label>
+                <input type="text" id="job" required class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all" placeholder="例如：软件工程师">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">所在城市</label>
+                <input type="text" id="city" required class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all" placeholder="例如：北京">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">学历</label>
+                <select id="education" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all">
+                  <option value="高中及以下">高中及以下</option>
+                  <option value="大专">大专</option>
+                  <option value="本科" selected>本科</option>
+                  <option value="硕士">硕士</option>
+                  <option value="博士">博士</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">年收入</label>
+                <select id="income" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all">
+                  <option value="10万以下">10万以下</option>
+                  <option value="10-20万">10-20万</option>
+                  <option value="20-50万">20-50万</option>
+                  <option value="50-100万">50-100万</option>
+                  <option value="100万以上">100万以上</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">对另一半的要求</label>
+                <textarea id="requirements" rows="2" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all resize-none" placeholder="例如：年龄25-30岁，性格温和..."></textarea>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-600 mb-1">个人简介</label>
+                <textarea id="bio" rows="2" class="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none transition-all resize-none" placeholder="简单介绍一下自己..."></textarea>
+              </div>
+              <button type="submit" class="w-full py-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white rounded-xl font-medium shadow-lg shadow-rose-200 hover:shadow-xl transition-all active:scale-95">
+                提交登记
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- 人员列表 + 分享 -->
+        <div class="lg:col-span-2 space-y-6">
+          <!-- 分享链接生成 -->
+          <div class="bg-gradient-to-r from-rose-500 to-pink-600 rounded-2xl p-6 text-white shadow-lg shadow-rose-200">
+            <h3 class="font-bold text-lg mb-2">🔗 生成分享链接</h3>
+            <p class="text-rose-100 text-sm mb-4">生成一次性访问链接，首次验证手机号后可查看资料，二次转发自动失效。</p>
+            <div class="flex gap-3">
+              <button onclick="generateShareLink()" class="px-6 py-2.5 bg-white text-rose-600 rounded-xl font-medium shadow-md hover:shadow-lg transition-all active:scale-95">
+                生成新链接
+              </button>
+              <div id="shareLinkBox" class="hidden flex-1 flex items-center gap-2 bg-white/20 backdrop-blur rounded-xl px-4 py-2">
+                <input type="text" id="shareLinkInput" readonly class="flex-1 bg-transparent text-white text-sm outline-none placeholder-rose-200">
+                <button onclick="copyShareLink()" class="text-white hover:text-rose-100 transition-all text-sm font-medium">复制</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 人员列表 -->
+          <div class="bg-white rounded-2xl shadow-lg shadow-rose-100/50 border border-rose-100 p-6">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                <span class="w-8 h-8 bg-rose-100 rounded-lg flex items-center justify-center text-rose-600 text-sm">👥</span>
+                已登记人员
+              </h2>
+              <div class="flex gap-2 text-sm">
+                <span class="px-3 py-1 bg-blue-50 text-blue-600 rounded-full font-medium">男 <span id="maleCount">0</span>人</span>
+                <span class="px-3 py-1 bg-pink-50 text-pink-600 rounded-full font-medium">女 <span id="femaleCount">0</span>人</span>
+                <span class="px-3 py-1 bg-rose-50 text-rose-600 rounded-full font-medium">共 <span id="totalCount">0</span>人</span>
+              </div>
+            </div>
+            <div id="personList" class="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[500px] overflow-y-auto pr-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 资料浏览页 -->
+    <div id="page-browse" class="max-w-6xl mx-auto px-4 py-6 hidden">
+      <div class="bg-white rounded-2xl shadow-lg shadow-rose-100/50 border border-rose-100 p-6">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <span class="w-8 h-8 bg-rose-100 rounded-lg flex items-center justify-center text-rose-600 text-sm">🔍</span>
+            浏览相亲资料
+          </h2>
+          <div class="flex gap-2">
+            <button onclick="filterBrowse('all')" class="px-4 py-2 rounded-lg text-sm bg-rose-500 text-white">全部</button>
+            <button onclick="filterBrowse('男')" class="px-4 py-2 rounded-lg text-sm bg-blue-50 text-blue-600 hover:bg-blue-100">男生</button>
+            <button onclick="filterBrowse('女')" class="px-4 py-2 rounded-lg text-sm bg-pink-50 text-pink-600 hover:bg-pink-100">女生</button>
+          </div>
+        </div>
+        <div id="browseList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </div>
+
+    <!-- 智能匹配页 -->
+    <div id="page-match" class="max-w-6xl mx-auto px-4 py-6 hidden">
+      <div class="bg-white rounded-2xl shadow-lg shadow-rose-100/50 border border-rose-100 p-6">
+        <h2 class="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2">
+          <span class="w-8 h-8 bg-rose-100 rounded-lg flex items-center justify-center text-rose-600 text-sm">💕</span>
+          智能匹配中心
+        </h2>
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <div class="lg:col-span-1 space-y-4">
+            <div class="bg-gray-50 rounded-xl p-4 space-y-4">
+              <h3 class="font-semibold text-gray-700">匹配条件</h3>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">性别</label>
+                <select id="matchGender" class="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white">
+                  <option value="">不限</option>
+                  <option value="男">男</option>
+                  <option value="女">女</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">年龄范围</label>
+                <div class="flex gap-2">
+                  <input type="number" id="minAge" placeholder="最小" class="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm">
+                  <input type="number" id="maxAge" placeholder="最大" class="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm">
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">所在城市</label>
+                <input type="text" id="matchCity" placeholder="例如：北京" class="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm">
+              </div>
+              <div>
+                <label class="block text-sm text-gray-600 mb-1">最低学历</label>
+                <select id="matchEdu" class="w-full px-3 py-2 rounded-lg border border-gray-200 bg-white text-sm">
+                  <option value="">不限</option>
+                  <option value="大专">大专及以上</option>
+                  <option value="本科">本科及以上</option>
+                  <option value="硕士">硕士及以上</option>
+                </select>
+              </div>
+              <button onclick="performMatch()" class="w-full py-2.5 bg-gradient-to-r from-rose-500 to-pink-600 text-white rounded-xl font-medium shadow-md shadow-rose-200 hover:shadow-lg transition-all active:scale-95 text-sm">
+                开始匹配
+              </button>
+            </div>
+          </div>
+          <div class="lg:col-span-3">
+            <div id="matchResults" class="space-y-4">
+              <div class="text-center py-20 text-gray-400">
+                <div class="text-6xl mb-4">💝</div>
+                <p>设置条件后点击开始匹配</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 防转发验证弹窗 -->
+    <div id="authModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center">
+      <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
+        <div class="text-center">
+          <div class="w-16 h-16 bg-rose-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg class="w-8 h-8 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          </div>
+          <h3 class="text-xl font-bold text-gray-800 mb-2">访问验证</h3>
+          <p class="text-gray-500 mb-6">此链接仅限首次访问有效，请输入您的手机号进行验证</p>
+          <input type="tel" id="authPhone" placeholder="请输入手机号" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-rose-400 focus:ring-2 focus:ring-rose-100 outline-none mb-4 text-center text-lg tracking-widest">
+          <button onclick="verifyAccess()" class="w-full py-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white rounded-xl font-medium shadow-lg shadow-rose-200 hover:shadow-xl transition-all">
+            验证并进入
+          </button>
+          <p class="text-xs text-gray-400 mt-4">二次转发链接将自动失效，保护用户隐私</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 详情弹窗 -->
+    <div id="detailModal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+      <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div id="detailContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // ========== 配置 ==========
+  // 如果前后端分开部署，修改此处为后端地址，例如：https://blind-date.onrender.com
+  const API_BASE = '';
+
+  // ========== 状态管理 ==========
+  let state = {
+    adminToken: localStorage.getItem('bd_admin_token') || null,
+    urlToken: new URLSearchParams(window.location.search).get('token'),
+    tokenValid: false,
+    tokenVerified: false,
+    persons: [],
+    currentTab: 'admin',
+    isAdmin: false,
+    currentFilter: 'all'
+  };
+
+  // ========== API 封装 ==========
+  async function apiGet(path, params = {}) {
+    const url = new URL(API_BASE + path, window.location.origin);
+    Object.entries(params).forEach(([k, v]) => { if (v) url.searchParams.set(k, v); });
+    const headers = {};
+    if (state.adminToken) headers['x-admin-token'] = state.adminToken;
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: '请求失败' }));
+      throw new Error(err.detail || '请求失败');
+    }
+    return res.json();
+  }
+
+  async function apiPost(path, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (state.adminToken) headers['x-admin-token'] = state.adminToken;
+    const res = await fetch(API_BASE + path, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: '请求失败' }));
+      throw new Error(err.detail || '请求失败');
+    }
+    return res.json();
+  }
+
+  async function apiDelete(path) {
+    const headers = {};
+    if (state.adminToken) headers['x-admin-token'] = state.adminToken;
+    const res = await fetch(API_BASE + path, { method: 'DELETE', headers });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: '请求失败' }));
+      throw new Error(err.detail || '请求失败');
+    }
+    return res.json();
+  }
+
+  // ========== 初始化 ==========
+  async function init() {
+    // 检查管理员状态
+    if (state.adminToken) {
+      try {
+        await apiGet('/api/persons');
+        state.isAdmin = true;
+      } catch (e) {
+        state.adminToken = null;
+        localStorage.removeItem('bd_admin_token');
+        state.isAdmin = false;
+      }
+    }
+
+    // 如果有 url token，检查有效性
+    if (state.urlToken && !state.isAdmin) {
+      try {
+        const check = await apiGet(`/api/tokens/${state.urlToken}`);
+        if (check.valid) {
+          state.tokenValid = true;
+          showAuthModal();
+        } else {
+          showToast(check.message || '链接已失效');
+          showUnauthorized();
+        }
+      } catch (e) {
+        showToast('链接验证失败');
+        showUnauthorized();
+      }
+      return;
+    }
+
+    // 如果是管理员
+    if (state.isAdmin) {
+      showNav();
+      switchTab('admin');
+      await loadPersons();
+      return;
+    }
+
+    // 无任何凭证
+    showUnauthorized();
+  }
+
+  // ========== 页面显示控制 ==========
+  function showUnauthorized() {
+    hideAllPages();
+    document.getElementById('page-unauthorized').classList.remove('hidden');
+    document.getElementById('navTabs').classList.add('hidden');
+    document.getElementById('logoutBtn').classList.add('hidden');
+    document.getElementById('roleBadge').classList.add('hidden');
+  }
+
+  function showNav() {
+    document.getElementById('navTabs').classList.remove('hidden');
+    document.getElementById('logoutBtn').classList.remove('hidden');
+    document.getElementById('roleBadge').classList.remove('hidden');
+    document.getElementById('roleBadge').textContent = state.isAdmin ? '管理员' : '访客';
+    document.getElementById('roleBadge').className = state.isAdmin 
+      ? 'px-3 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-600' 
+      : 'px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-600';
+    document.getElementById('page-unauthorized').classList.add('hidden');
+  }
+
+  function hideAllPages() {
+    ['admin', 'browse', 'match'].forEach(t => {
+      document.getElementById('page-' + t).classList.add('hidden');
+    });
+  }
+
+  function switchTab(tab) {
+    state.currentTab = tab;
+    hideAllPages();
+    document.getElementById('page-' + tab).classList.remove('hidden');
+    ['admin', 'browse', 'match'].forEach(t => {
+      const btn = document.getElementById('tab-' + t);
+      if (t === tab) {
+        btn.classList.add('bg-rose-500', 'text-white', 'shadow-md', 'shadow-rose-200');
+        btn.classList.remove('text-gray-600', 'hover:bg-rose-50');
+      } else {
+        btn.classList.remove('bg-rose-500', 'text-white', 'shadow-md', 'shadow-rose-200');
+        btn.classList.add('text-gray-600', 'hover:bg-rose-50');
+      }
+    });
+    if (tab === 'browse') renderBrowseList();
+    if (tab === 'match') document.getElementById('matchResults').innerHTML = `
+      <div class="text-center py-20 text-gray-400"><div class="text-6xl mb-4">💝</div><p>设置条件后点击开始匹配</p></div>`;
+  }
+
+  // ========== 管理员登录 ==========
+  function showAdminLogin() {
+    document.getElementById('adminLoginModal').classList.remove('hidden');
+    document.getElementById('adminLoginModal').classList.add('flex');
+  }
+
+  function hideAdminLogin() {
+    document.getElementById('adminLoginModal').classList.add('hidden');
+    document.getElementById('adminLoginModal').classList.remove('flex');
+  }
+
+  async function adminLogin() {
+    const pwd = document.getElementById('adminPassword').value;
+    if (!pwd) { showToast('请输入密码'); return; }
+    try {
+      const data = await apiPost('/api/admin/login', { password: pwd });
+      state.adminToken = data.admin_token;
+      state.isAdmin = true;
+      localStorage.setItem('bd_admin_token', data.admin_token);
+      hideAdminLogin();
+      showNav();
+      switchTab('admin');
+      await loadPersons();
+      showToast('管理员登录成功');
+    } catch (e) {
+      showToast(e.message || '登录失败');
+    }
+  }
+
+  function logout() {
+    state.adminToken = null;
+    state.isAdmin = false;
+    state.tokenVerified = false;
+    localStorage.removeItem('bd_admin_token');
+    showToast('已退出登录');
+    setTimeout(() => location.reload(), 500);
+  }
+
+  // ========== 数据加载 ==========
+  async function loadPersons() {
+    try {
+      const data = await apiGet('/api/persons', state.urlToken ? { token: state.urlToken } : {});
+      state.persons = data.persons || [];
+      renderPersonList();
+      updateStats();
+      if (state.currentTab === 'browse') renderBrowseList();
+    } catch (e) {
+      showToast(e.message);
+    }
+  }
+
+  // ========== 登记功能 ==========
+  async function handleRegister(e) {
+    e.preventDefault();
+    const person = {
+      id: Date.now().toString(),
+      name: document.getElementById('name').value,
+      gender: document.getElementById('gender').value,
+      age: parseInt(document.getElementById('age').value),
+      job: document.getElementById('job').value,
+      city: document.getElementById('city').value,
+      education: document.getElementById('education').value,
+      income: document.getElementById('income').value,
+      requirements: document.getElementById('requirements').value,
+      bio: document.getElementById('bio').value,
+      register_time: new Date().toLocaleString('zh-CN'),
+      avatar: document.getElementById('gender').value === '男'
+        ? 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + Date.now() + '&gender=male'
+        : 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + Date.now() + '&gender=female'
+    };
+    try {
+      await apiPost('/api/persons', person);
+      document.getElementById('registerForm').reset();
+      await loadPersons();
+      showToast('登记成功！');
+    } catch (e) {
+      showToast(e.message || '登记失败');
+    }
+  }
+
+  // ========== 渲染人员列表 ==========
+  function renderPersonList() {
+    const container = document.getElementById('personList');
+    if (state.persons.length === 0) {
+      container.innerHTML = `<div class="col-span-full text-center py-12 text-gray-400"><div class="text-5xl mb-3">📝</div><p>暂无登记人员</p></div>`;
+      return;
+    }
+    container.innerHTML = state.persons.map(p => `
+      <div class="bg-gradient-to-br from-white to-gray-50 rounded-xl p-4 border border-gray-100 hover:border-rose-200 hover:shadow-md transition-all group animate-fade-in">
+        <div class="flex items-start gap-3">
+          <img src="${p.avatar}" class="w-14 h-14 rounded-full bg-gray-100 border-2 border-white shadow-sm" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+          <div class="w-14 h-14 rounded-full bg-gray-100 border-2 border-white shadow-sm items-center justify-center text-gray-400 text-xs hidden">${p.gender}</div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-gray-800">${p.name}</h3>
+              <span class="px-2 py-0.5 rounded text-xs font-medium ${p.gender === '男' ? 'bg-blue-100 text-blue-600' : 'bg-pink-100 text-pink-600'}">${p.gender}</span>
+              <span class="text-sm text-gray-500">${p.age}岁</span>
+            </div>
+            <p class="text-sm text-gray-500 mt-1">${p.job} · ${p.city} · ${p.education}</p>
+            <p class="text-sm text-gray-400 mt-1">${p.income}</p>
+          </div>
+          <button onclick="deletePerson('${p.id}')" class="opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 transition-all p-1">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+        <div class="mt-3 pt-3 border-t border-gray-100">
+          <p class="text-xs text-gray-500 line-clamp-2"><span class="font-medium text-rose-500">要求：</span>${p.requirements || '未填写'}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function deletePerson(id) {
+    if (!confirm('确定删除该人员信息吗？')) return;
+    try {
+      await apiDelete('/api/persons/' + id);
+      await loadPersons();
+      showToast('已删除');
+    } catch (e) {
+      showToast(e.message || '删除失败');
+    }
+  }
+
+  function updateStats() {
+    document.getElementById('maleCount').textContent = state.persons.filter(p => p.gender === '男').length;
+    document.getElementById('femaleCount').textContent = state.persons.filter(p => p.gender === '女').length;
+    document.getElementById('totalCount').textContent = state.persons.length;
+  }
+
+  // ========== 分享链接 ==========
+  async function generateShareLink() {
+    try {
+      const data = await apiPost('/api/tokens', { admin_token: state.adminToken });
+      const link = `${window.location.origin}${window.location.pathname}?token=${data.token}`;
+      document.getElementById('shareLinkInput').value = link;
+      document.getElementById('shareLinkBox').classList.remove('hidden');
+      showToast('链接已生成，点击复制即可分享');
+    } catch (e) {
+      showToast(e.message || '生成失败');
+    }
+  }
+
+  function copyShareLink() {
+    const input = document.getElementById('shareLinkInput');
+    input.select();
+    document.execCommand('copy');
+    showToast('链接已复制到剪贴板');
+  }
+
+  // ========== 防转发验证 ==========
+  function showAuthModal() {
+    document.getElementById('authModal').classList.remove('hidden');
+    document.getElementById('authModal').classList.add('flex');
+  }
+
+  async function verifyAccess() {
+    const phone = document.getElementById('authPhone').value;
+    if (!phone || !/^1[3-9]\d{9}$/.test(phone)) {
+      showToast('请输入有效的11位手机号');
+      return;
+    }
+    try {
+      await apiPost('/api/verify', { token: state.urlToken, phone });
+      state.tokenVerified = true;
+      document.getElementById('authModal').classList.add('hidden');
+      document.getElementById('authModal').classList.remove('flex');
+      showNav();
+      switchTab('browse');
+      await loadPersons();
+      showToast('验证成功，欢迎访问！');
+    } catch (e) {
+      showToast(e.message || '验证失败');
+    }
+  }
+
+  // ========== 浏览功能 ==========
+  function filterBrowse(gender) {
+    state.currentFilter = gender;
+    renderBrowseList();
+  }
+
+  function renderBrowseList() {
+    const container = document.getElementById('browseList');
+    let filtered = state.persons;
+    if (state.currentFilter !== 'all') {
+      filtered = state.persons.filter(p => p.gender === state.currentFilter);
+    }
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="col-span-full text-center py-12 text-gray-400"><div class="text-5xl mb-3">🔍</div><p>暂无符合条件的人员</p></div>`;
+      return;
+    }
+    container.innerHTML = filtered.map(p => `
+      <div class="bg-white rounded-xl p-5 border border-gray-100 hover:border-rose-200 hover:shadow-lg transition-all cursor-pointer animate-fade-in" onclick="showDetail('${p.id}')">
+        <div class="flex items-center gap-3 mb-3">
+          <div class="w-16 h-16 rounded-full bg-gray-100 border-2 border-rose-100 flex items-center justify-center text-gray-400 text-sm overflow-hidden">
+            <img src="${p.avatar}" class="w-full h-full" alt="" onerror="this.style.display='none';this.parentNode.textContent='${p.gender}'">
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-gray-800 text-lg">${p.name}</h3>
+              <span class="px-2 py-0.5 rounded-full text-xs font-medium ${p.gender === '男' ? 'bg-blue-100 text-blue-600' : 'bg-pink-100 text-pink-600'}">${p.gender}</span>
+            </div>
+            <p class="text-sm text-gray-500">${p.age}岁 · ${p.city}</p>
+          </div>
+        </div>
+        <div class="space-y-1.5 text-sm">
+          <div class="flex items-center gap-2 text-gray-600"><span class="w-4 text-center">💼</span> ${p.job}</div>
+          <div class="flex items-center gap-2 text-gray-600"><span class="w-4 text-center">🎓</span> ${p.education}</div>
+          <div class="flex items-center gap-2 text-gray-600"><span class="w-4 text-center">💰</span> ${p.income}</div>
+        </div>
+        <div class="mt-3 pt-3 border-t border-gray-50">
+          <p class="text-xs text-gray-400 line-clamp-2">${p.bio || '暂无个人简介'}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ========== 详情弹窗 ==========
+  function showDetail(id) {
+    const p = state.persons.find(x => x.id === id);
+    if (!p) return;
+    document.getElementById('detailContent').innerHTML = `
+      <div class="relative">
+        <div class="h-32 bg-gradient-to-r from-rose-400 to-pink-500 rounded-t-2xl"></div>
+        <button onclick="closeDetail()" class="absolute top-4 right-4 w-8 h-8 bg-white/20 backdrop-blur rounded-full flex items-center justify-center text-white hover:bg-white/30 transition-all">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <div class="px-6 pb-6 -mt-12">
+          <div class="flex items-end gap-4">
+            <div class="w-24 h-24 rounded-full bg-white border-4 border-white shadow-lg flex items-center justify-center text-gray-400 text-lg overflow-hidden">
+              <img src="${p.avatar}" class="w-full h-full" alt="" onerror="this.style.display='none';this.parentNode.textContent='${p.gender}'">
+            </div>
+            <div class="mb-2">
+              <h2 class="text-2xl font-bold text-gray-800">${p.name}</h2>
+              <p class="text-gray-500">${p.gender} · ${p.age}岁 · ${p.city}</p>
+            </div>
+          </div>
+          <div class="mt-6 space-y-4">
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-gray-50 rounded-xl p-3"><p class="text-xs text-gray-400 mb-1">职业</p><p class="font-medium text-gray-700">${p.job}</p></div>
+              <div class="bg-gray-50 rounded-xl p-3"><p class="text-xs text-gray-400 mb-1">学历</p><p class="font-medium text-gray-700">${p.education}</p></div>
+              <div class="bg-gray-50 rounded-xl p-3"><p class="text-xs text-gray-400 mb-1">年收入</p><p class="font-medium text-gray-700">${p.income}</p></div>
+              <div class="bg-gray-50 rounded-xl p-3"><p class="text-xs text-gray-400 mb-1">登记时间</p><p class="font-medium text-gray-700">${(p.register_time || '').split(' ')[0]}</p></div>
+            </div>
+            <div class="bg-rose-50 rounded-xl p-4">
+              <p class="text-xs text-rose-400 font-medium mb-2">💕 对另一半的要求</p>
+              <p class="text-sm text-gray-700 leading-relaxed">${p.requirements || '未填写具体要求'}</p>
+            </div>
+            <div class="bg-gray-50 rounded-xl p-4">
+              <p class="text-xs text-gray-400 font-medium mb-2">📝 个人简介</p>
+              <p class="text-sm text-gray-700 leading-relaxed">${p.bio || '暂无个人简介'}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('detailModal').classList.remove('hidden');
+    document.getElementById('detailModal').classList.add('flex');
+  }
+
+  function closeDetail() {
+    document.getElementById('detailModal').classList.add('hidden');
+    document.getElementById('detailModal').classList.remove('flex');
+  }
+
+  // ========== 智能匹配 ==========
+  function performMatch() {
+    const gender = document.getElementById('matchGender').value;
+    const minAge = parseInt(document.getElementById('minAge').value) || 0;
+    const maxAge = parseInt(document.getElementById('maxAge').value) || 999;
+    const city = document.getElementById('matchCity').value.trim();
+    const minEdu = document.getElementById('matchEdu').value;
+
+    let results = state.persons.filter(p => {
+      if (gender && p.gender !== gender) return false;
+      if (p.age < minAge || p.age > maxAge) return false;
+      if (city && !p.city.includes(city)) return false;
+      if (minEdu) {
+        const eduOrder = { '高中及以下': 1, '大专': 2, '本科': 3, '硕士': 4, '博士': 5 };
+        if (eduOrder[p.education] < eduOrder[minEdu]) return false;
+      }
+      return true;
+    });
+
+    const container = document.getElementById('matchResults');
+    if (results.length === 0) {
+      container.innerHTML = `<div class="text-center py-16 text-gray-400 bg-gray-50 rounded-xl"><div class="text-5xl mb-3">😔</div><p>未找到符合条件的人员</p><p class="text-sm mt-1">建议放宽条件再试</p></div>`;
+      return;
+    }
+
+    let pairs = [];
+    const males = results.filter(p => p.gender === '男');
+    const females = results.filter(p => p.gender === '女');
+
+    for (let i = 0; i < Math.min(males.length, females.length); i++) {
+      let bestMatch = null, bestScore = -1;
+      for (let m of males) {
+        if (pairs.some(pair => pair.male.id === m.id)) continue;
+        for (let f of females) {
+          if (pairs.some(pair => pair.female.id === f.id)) continue;
+          let score = 0;
+          const ageDiff = Math.abs(m.age - f.age);
+          if (ageDiff <= 3) score += 30;
+          else if (ageDiff <= 5) score += 20;
+          else if (ageDiff <= 8) score += 10;
+          if (m.city === f.city) score += 25;
+          if (m.education === f.education) score += 20;
+          else {
+            const eduMap = {'高中及以下':1,'大专':2,'本科':3,'硕士':4,'博士':5};
+            if (Math.abs(eduMap[m.education] - eduMap[f.education]) <= 1) score += 15;
+          }
+          if (score > bestScore) { bestScore = score; bestMatch = { male: m, female: f, score }; }
+        }
+      }
+      if (bestMatch) pairs.push(bestMatch);
+    }
+
+    container.innerHTML = `
+      <div class="mb-4"><p class="text-sm text-gray-500">找到 <span class="font-bold text-rose-500">${results.length}</span> 位符合条件的人员，智能匹配出 <span class="font-bold text-rose-500">${pairs.length}</span> 对潜在缘分</p></div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        ${pairs.map((pair, idx) => `
+          <div class="bg-gradient-to-br from-rose-50 to-pink-50 rounded-xl p-5 border border-rose-100 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+              <span class="px-3 py-1 bg-rose-500 text-white rounded-full text-xs font-bold">匹配度 ${pair.score}%</span>
+              <span class="text-xs text-gray-400">第 ${idx + 1} 对</span>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex-1 text-center">
+                <div class="w-16 h-16 rounded-full mx-auto bg-white border-2 border-blue-200 mb-2 flex items-center justify-center text-gray-400 text-xs overflow-hidden">
+                  <img src="${pair.male.avatar}" class="w-full h-full" alt="" onerror="this.style.display='none';this.parentNode.textContent='男'">
+                </div>
+                <p class="font-bold text-gray-800">${pair.male.name}</p>
+                <p class="text-xs text-gray-500">${pair.male.age}岁 · ${pair.male.city}</p>
+                <p class="text-xs text-blue-500 mt-1">${pair.male.job}</p>
+              </div>
+              <div class="flex flex-col items-center">
+                <div class="w-10 h-10 bg-rose-200 rounded-full flex items-center justify-center mb-1">
+                  <svg class="w-5 h-5 text-rose-500" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                </div>
+                <div class="h-8 w-0.5 bg-rose-200"></div>
+              </div>
+              <div class="flex-1 text-center">
+                <div class="w-16 h-16 rounded-full mx-auto bg-white border-2 border-pink-200 mb-2 flex items-center justify-center text-gray-400 text-xs overflow-hidden">
+                  <img src="${pair.female.avatar}" class="w-full h-full" alt="" onerror="this.style.display='none';this.parentNode.textContent='女'">
+                </div>
+                <p class="font-bold text-gray-800">${pair.female.name}</p>
+                <p class="text-xs text-gray-500">${pair.female.age}岁 · ${pair.female.city}</p>
+                <p class="text-xs text-pink-500 mt-1">${pair.female.job}</p>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-rose-100 flex gap-2">
+              <button onclick="showDetail('${pair.male.id}')" class="flex-1 py-2 bg-white border border-blue-200 text-blue-600 rounded-lg text-sm font-medium hover:bg-blue-50 transition-all">查看男生</button>
+              <button onclick="showDetail('${pair.female.id}')" class="flex-1 py-2 bg-white border border-pink-200 text-pink-600 rounded-lg text-sm font-medium hover:bg-pink-50 transition-all">查看女生</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      ${results.filter(p => !pairs.some(pair => pair.male.id === p.id || pair.female.id === p.id)).length > 0 ? `
+        <div class="mt-6">
+          <h3 class="font-semibold text-gray-700 mb-3">其他符合条件的人员</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${results.filter(p => !pairs.some(pair => pair.male.id === p.id || pair.female.id === p.id)).map(p => `
+              <div class="bg-white rounded-lg p-3 border border-gray-100 hover:border-rose-200 cursor-pointer transition-all" onclick="showDetail('${p.id}')">
+                <div class="flex items-center gap-2">
+                  <div class="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 text-xs overflow-hidden">
+                    <img src="${p.avatar}" class="w-full h-full" alt="" onerror="this.style.display='none';this.parentNode.textContent='${p.gender}'">
+                  </div>
+                  <div>
+                    <p class="font-medium text-gray-800 text-sm">${p.name}</p>
+                    <p class="text-xs text-gray-500">${p.age}岁 · ${p.city}</p>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  // ========== Toast 提示 ==========
+  function showToast(msg) {
+    const toast = document.createElement('div');
+    toast.className = 'fixed top-20 left-1/2 -translate-x-1/2 px-6 py-3 bg-gray-800 text-white rounded-full text-sm font-medium shadow-xl z-50';
+    toast.style.animation = 'fadeIn 0.3s ease-out';
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2500);
+  }
+
+  // ========== 事件监听 ==========
+  document.getElementById('detailModal').addEventListener('click', function(e) {
+    if (e.target === this) closeDetail();
+  });
+  document.getElementById('adminLoginModal').addEventListener('click', function(e) {
+    if (e.target === this) hideAdminLogin();
+  });
+  document.getElementById('authModal').addEventListener('click', function(e) {
+    if (e.target === this) { /* 不允许点击外部关闭验证弹窗 */ }
+  });
+
+  // 启动
+  init();
+  </script>
+</body>
+</html>
